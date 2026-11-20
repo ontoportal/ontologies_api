@@ -1,5 +1,14 @@
 class ConnectorController < ApplicationController
   namespace "/connector" do
+    # Sources that can be searched for funded projects, empty when the portal has no connectors
+    get "/sources" do
+      configs = LinkedData.settings.connectors[:configs] || {}
+      sources = LinkedData.settings.connectors[:available_sources].keys.map do |source|
+        { id: source, name: configs.dig(source, :name) || source }
+      end
+      reply 200, sources
+    end
+
     get "/projects" do
       validate_source!
       begin
