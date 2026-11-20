@@ -268,6 +268,12 @@ class TestProjectsController < TestCase
     assert_equal [@ont.id], _project_ontologies(@p.acronym)
   end
 
+  def test_ontology_deletion_blocked_by_project
+    delete "/ontologies/#{@ont.acronym}"
+    _response_status(409, last_response)
+    assert LinkedData::Models::Ontology.find(@ont.acronym).first
+  end
+
   def _project_ontologies(acronym)
     LinkedData::Models::Project.find(acronym).include(:ontologyUsed).first.ontologyUsed.map(&:id)
   end
