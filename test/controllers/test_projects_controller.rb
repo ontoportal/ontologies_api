@@ -228,6 +228,14 @@ class TestProjectsController < TestCase
     _project_get_failure(@p.acronym)
   end
 
+  def test_project_update_refreshes_updated
+    updated = LinkedData::Models::Project.find(@p.acronym).include(:updated).first.updated
+    sleep 1
+    patch "/projects/#{@p.acronym}", MultiJson.dump(description: "New description"), "CONTENT_TYPE" => "application/json"
+    _response_status(204, last_response)
+    assert LinkedData::Models::Project.find(@p.acronym).include(:updated).first.updated > updated
+  end
+
   def _response_status(status, response)
     if DEBUG_MESSAGES
       assert_equal(status, response.status, response.body)

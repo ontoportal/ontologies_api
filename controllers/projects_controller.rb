@@ -50,6 +50,7 @@ class ProjectsController < ApplicationController
         error 404, "#{ID_NAME} #{id} was not found, cannot PATCH."
       end
       m = populate_from_params(m, params)
+      m.updated = DateTime.now
       if m.valid?
         m.save
         halt 204
