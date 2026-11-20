@@ -9,6 +9,46 @@ class ProjectsController < ApplicationController
     reply ont.projects
   end
 
+  namespace "/ontologies/:acronym/projects" do
+
+    put '/:project' do
+      update_project_ontologies(:add)
+    end
+
+    delete '/:project' do
+      update_project_ontologies(:remove)
+    end
+
+    private
+
+    def update_project_ontologies(action)
+      ont = Ontology.find(params["acronym"]).first
+      error 404, "You must provide a valid `acronym` to retrieve an ontology" if ont.nil?
+      ont.bring(:acronym, :name, :administeredBy)
+      check_write_access(ont)
+
+      project = LinkedData::Models::Project.find(params["project"]).first
+      error 404, "Project #{params["project"]} was not found." if project.nil?
+      project.bring_remaining
+
+      ontologies = Array(project.ontologyUsed)
+      halt 204 if ontologies.any? { |o| o.id == ont.id } == (action == :add)
+
+      project.ontologyUsed = action == :add ? ontologies + [ont] : ontologies.reject { |o| o.id == ont.id }
+      error 422, "Project #{project.acronym} must keep at least one ontology" if project.ontologyUsed.empty?
+      project.updated = DateTime.now
+      error 422, project.errors unless project.valid?
+      project.save(override_security: true)
+
+      begin
+        LinkedData::Utils::Notifications.project_ontology_changed(project, ont, current_user, action)
+      rescue StandardError => e
+        LOGGER.error "Project #{project.acronym} notification failed: #{e.message}"
+      end
+      halt 204
+    end
+  end
+
   namespace "/projects" do
 
     MODEL = LinkedData::Models::Project

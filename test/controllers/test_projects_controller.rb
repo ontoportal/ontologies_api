@@ -236,6 +236,42 @@ class TestProjectsController < TestCase
     assert LinkedData::Models::Project.find(@p.acronym).include(:updated).first.updated > updated
   end
 
+  def test_ontology_admin_can_link_ontology_to_project
+    ont_admin = LinkedData::Models::User.new(username: "ont_admin", email: "ont_admin@example.org", password: "password").save
+    stranger = LinkedData::Models::User.new(username: "stranger", email: "stranger@example.org", password: "password").save
+    other_ont = LinkedData::Models::Ontology.new(acronym: "TST2", name: "TEST ONTOLOGY 2", administeredBy: [ont_admin]).save
+    ont_admin.bring(:apikey)
+    stranger.bring(:apikey)
+
+    self.class.enable_security
+    # the project is owned by @user, not by the ontology administrator
+    put "/ontologies/#{other_ont.acronym}/projects/#{@p.acronym}?apikey=#{stranger.apikey}"
+    _response_status(403, last_response)
+
+    put "/ontologies/#{other_ont.acronym}/projects/#{@p.acronym}?apikey=#{ont_admin.apikey}"
+    _response_status(204, last_response)
+    assert_equal [@ont.id, other_ont.id].sort, _project_ontologies(@p.acronym).sort
+
+    put "/ontologies/#{other_ont.acronym}/projects/UNKNOWN?apikey=#{ont_admin.apikey}"
+    _response_status(404, last_response)
+
+    delete "/ontologies/#{other_ont.acronym}/projects/#{@p.acronym}?apikey=#{ont_admin.apikey}"
+    _response_status(204, last_response)
+    assert_equal [@ont.id], _project_ontologies(@p.acronym)
+  ensure
+    self.class.reset_security
+  end
+
+  def test_project_keeps_at_least_one_ontology
+    delete "/ontologies/#{@ont.acronym}/projects/#{@p.acronym}"
+    _response_status(422, last_response)
+    assert_equal [@ont.id], _project_ontologies(@p.acronym)
+  end
+
+  def _project_ontologies(acronym)
+    LinkedData::Models::Project.find(acronym).include(:ontologyUsed).first.ontologyUsed.map(&:id)
+  end
+
   def _response_status(status, response)
     if DEBUG_MESSAGES
       assert_equal(status, response.status, response.body)
