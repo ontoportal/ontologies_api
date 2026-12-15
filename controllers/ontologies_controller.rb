@@ -128,7 +128,11 @@ class OntologiesController < ApplicationController
     delete '/:acronym' do
       ont = Ontology.find(params["acronym"]).first
       error 422, "You must provide an existing `acronym` to delete" if ont.nil?
-      ont.delete
+      begin
+        ont.delete
+      rescue LinkedData::Models::Ontology::ProjectsDependencyError => e
+        error 409, e.message
+      end
       # update ontologies report file, if exists
       NcboCron::Models::OntologiesReport.new.delete_ontologies_from_report([params["acronym"]])
       halt 204
