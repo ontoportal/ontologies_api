@@ -243,23 +243,22 @@ class TestProjectsController < TestCase
     ont_admin.bring(:apikey)
     stranger.bring(:apikey)
 
-    self.class.enable_security
-    # the project is owned by @user, not by the ontology administrator
-    put "/ontologies/#{other_ont.acronym}/projects/#{@p.acronym}?apikey=#{stranger.apikey}"
-    _response_status(403, last_response)
+    with_settings(enable_security: true) do
+      # the project is owned by @user, not by the ontology administrator
+      put "/ontologies/#{other_ont.acronym}/projects/#{@p.acronym}?apikey=#{stranger.apikey}"
+      _response_status(403, last_response)
 
-    put "/ontologies/#{other_ont.acronym}/projects/#{@p.acronym}?apikey=#{ont_admin.apikey}"
-    _response_status(204, last_response)
-    assert_equal [@ont.id, other_ont.id].sort, _project_ontologies(@p.acronym).sort
+      put "/ontologies/#{other_ont.acronym}/projects/#{@p.acronym}?apikey=#{ont_admin.apikey}"
+      _response_status(204, last_response)
+      assert_equal [@ont.id, other_ont.id].sort, _project_ontologies(@p.acronym).sort
 
-    put "/ontologies/#{other_ont.acronym}/projects/UNKNOWN?apikey=#{ont_admin.apikey}"
-    _response_status(404, last_response)
+      put "/ontologies/#{other_ont.acronym}/projects/UNKNOWN?apikey=#{ont_admin.apikey}"
+      _response_status(404, last_response)
 
-    delete "/ontologies/#{other_ont.acronym}/projects/#{@p.acronym}?apikey=#{ont_admin.apikey}"
-    _response_status(204, last_response)
-    assert_equal [@ont.id], _project_ontologies(@p.acronym)
-  ensure
-    self.class.reset_security
+      delete "/ontologies/#{other_ont.acronym}/projects/#{@p.acronym}?apikey=#{ont_admin.apikey}"
+      _response_status(204, last_response)
+      assert_equal [@ont.id], _project_ontologies(@p.acronym)
+    end
   end
 
   def test_project_keeps_at_least_one_ontology
